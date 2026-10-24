@@ -19,12 +19,27 @@ import ru.loper.sunlootmanager.menu.buttons.LootButton;
 
 @Getter
 public class LootsMenu extends AbstractMenu {
+
+    private static final String TITLE_KEY = "title";
+    private static final String ROWS_KEY = "rows";
+    private static final String LOOTS_SLOTS_KEY = "loots-slots";
+    private static final String DECOR_KEY = "decor";
+    private static final String LOOT_FORM_KEY = "loot_form";
+    private static final String ITEM_CREATE_KEY = "items.create_loot";
+    private static final String ITEM_NEXT_PAGE_KEY = "items.next_page";
+    private static final String ITEM_BACK_PAGE_KEY = "items.back_page";
+    private static final String SLOT_KEY = "slot";
+    private static final String LOOT_PLACEHOLDER = "{loot}";
+    private static final String ITEMS_PLACEHOLDER = "{items}";
+    private static final int DEFAULT_ROWS = 4;
+    private static final int SLOTS_PER_ROW = 9;
+
     protected final LootConfigManager configManager;
     protected final LootManager lootManager;
     protected final CustomConfig config;
     protected int page;
 
-    public LootsMenu(LootManager lootManager, LootConfigManager configManager) {
+    public LootsMenu(final LootManager lootManager, final LootConfigManager configManager) {
         this.configManager = configManager;
         this.lootManager = lootManager;
         this.config = configManager.getLootsMenuConfig();
@@ -33,12 +48,12 @@ public class LootsMenu extends AbstractMenu {
 
     @Override
     public @Nullable String getTitle() {
-        return config.configMessage("title");
+        return config.configMessage(TITLE_KEY);
     }
 
     @Override
     public int getSize() {
-        return config.getConfig().getInt("rows", 4) * 9;
+        return config.getConfig().getInt(ROWS_KEY, DEFAULT_ROWS) * SLOTS_PER_ROW;
     }
 
     @Override
@@ -51,7 +66,7 @@ public class LootsMenu extends AbstractMenu {
     }
 
     private void addDecor() {
-        ConfigurationSection decorSection = config.getConfig().getConfigurationSection("decor");
+        final ConfigurationSection decorSection = config.getConfig().getConfigurationSection(DECOR_KEY);
         if (decorSection == null) {
             return;
         }
@@ -60,52 +75,60 @@ public class LootsMenu extends AbstractMenu {
     }
 
     private void addLootButtons() {
-        List<Integer> slots = config.getConfig().getIntegerList("loots-slots");
-        List<Loot> loots = new ArrayList<>(lootManager.getAllLoots());
-        int start = page * slots.size();
+        final List<Integer> slots = config.getConfig().getIntegerList(LOOTS_SLOTS_KEY);
+        if (slots.isEmpty()) {
+            return;
+        }
 
-        ConfigurationSection lootFormSection = getLootFormSection();
+        final List<Loot> loots = new ArrayList<>(lootManager.getAllLoots());
+        final int start = page * slots.size();
+
+        final ConfigurationSection lootFormSection = getLootFormSection();
         if (lootFormSection == null) {
             return;
         }
 
         for (int i = 0; i < slots.size() && (start + i) < loots.size(); i++) {
-            Loot loot = loots.get(start + i);
+            final Loot loot = loots.get(start + i);
+            final ItemBuilder builder = ItemBuilder.fromConfig(lootFormSection);
 
-            ItemBuilder builder = ItemBuilder.fromConfig(lootFormSection);
-            builder.name(builder.name().replace("{loot}", loot.getName()));
+            builder.name(builder.name().replace(LOOT_PLACEHOLDER, loot.getName()));
             builder.lore(builder.lore().stream()
-                    .map(line -> line.replace("{loot}", loot.getName())
-                            .replace("{items}", String.valueOf(loot.getItems().size())))
+                    .map(line -> line.replace(LOOT_PLACEHOLDER, loot.getName())
+                            .replace(ITEMS_PLACEHOLDER, String.valueOf(loot.getItems().size())))
                     .toList());
 
             addLootButton(builder, slots, i, loot);
         }
     }
 
-    protected void addLootButton(ItemBuilder builder, List<Integer> slots, int i, Loot loot) {
-        menuButtons.add(new LootButton(builder.build(), slots.get(i), loot, this));
+    protected void addLootButton(
+            final ItemBuilder builder,
+            final List<Integer> slots,
+            final int index,
+            final Loot loot) {
+        menuButtons.add(new LootButton(builder.build(), slots.get(index), loot, this));
     }
 
     public ConfigurationSection getLootFormSection() {
-        return config.getConfig().getConfigurationSection("loot_form");
+        return config.getConfig().getConfigurationSection(LOOT_FORM_KEY);
     }
 
     private void addCreateLootButton() {
-        ConfigurationSection section = config.getConfig().getConfigurationSection("items.create_loot");
+        final ConfigurationSection section = config.getConfig().getConfigurationSection(ITEM_CREATE_KEY);
         if (section == null) {
             return;
         }
 
-        menuButtons.add(new Button(ItemBuilder.fromConfig(section).build(), section.getInt("slot")) {
+        menuButtons.add(new Button(ItemBuilder.fromConfig(section).build(), section.getInt(SLOT_KEY)) {
             @Override
-            public void onClick(InventoryClickEvent event) {
-                if (!(event.getWhoClicked() instanceof Player player)) {
+            public void onClick(final InventoryClickEvent event) {
+                if (!(event.getWhoClicked() instanceof final Player player)) {
                     return;
                 }
 
-                String name = "loot-" + UUID.randomUUID().toString().substring(0, 6);
-                Loot newLoot = new Loot(name);
+                final String name = "loot-" + UUID.randomUUID().toString().substring(0, 6);
+                final Loot newLoot = new Loot(name);
                 lootManager.addLoot(newLoot);
 
                 new LootItemsMenu(newLoot, getInstance(), configManager).show(player);
@@ -119,22 +142,26 @@ public class LootsMenu extends AbstractMenu {
     }
 
     private void addNextPageButton() {
-        int total = lootManager.getAllLoots().size();
-        int maxPages = (int) Math.ceil((double) total
-                / config.getConfig().getIntegerList("loots-slots").size());
+        final List<Integer> slots = config.getConfig().getIntegerList(LOOTS_SLOTS_KEY);
+        if (slots.isEmpty()) {
+            return;
+        }
+
+        final int total = lootManager.getAllLoots().size();
+        final int maxPages = (int) Math.ceil((double) total / slots.size());
         if (page + 1 >= maxPages) {
             return;
         }
 
-        ConfigurationSection section = config.getConfig().getConfigurationSection("items.next_page");
+        final ConfigurationSection section = config.getConfig().getConfigurationSection(ITEM_NEXT_PAGE_KEY);
         if (section == null) {
             return;
         }
 
-        menuButtons.add(new Button(ItemBuilder.fromConfig(section).build(), section.getInt("slot")) {
+        menuButtons.add(new Button(ItemBuilder.fromConfig(section).build(), section.getInt(SLOT_KEY)) {
             @Override
-            public void onClick(InventoryClickEvent event) {
-                if (!(event.getWhoClicked() instanceof Player player)) {
+            public void onClick(final InventoryClickEvent event) {
+                if (!(event.getWhoClicked() instanceof final Player player)) {
                     return;
                 }
 
@@ -149,15 +176,15 @@ public class LootsMenu extends AbstractMenu {
             return;
         }
 
-        ConfigurationSection section = config.getConfig().getConfigurationSection("items.back_page");
+        final ConfigurationSection section = config.getConfig().getConfigurationSection(ITEM_BACK_PAGE_KEY);
         if (section == null) {
             return;
         }
 
-        menuButtons.add(new Button(ItemBuilder.fromConfig(section).build(), section.getInt("slot")) {
+        menuButtons.add(new Button(ItemBuilder.fromConfig(section).build(), section.getInt(SLOT_KEY)) {
             @Override
-            public void onClick(InventoryClickEvent event) {
-                if (!(event.getWhoClicked() instanceof Player player)) {
+            public void onClick(final InventoryClickEvent event) {
+                if (!(event.getWhoClicked() instanceof final Player player)) {
                     return;
                 }
 

@@ -10,6 +10,7 @@ import ru.loper.sunlootmanager.listeners.PlayerChatListener;
 
 @Getter
 public final class SunLootManager extends JavaPlugin {
+
     @Getter
     private static SunLootManager instance;
 
@@ -29,6 +30,8 @@ public final class SunLootManager extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        lootManager.saveAll();
+        if (lootManager != null) {
+            lootManager.saveAll();
+        }
     }
 }

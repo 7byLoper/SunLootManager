@@ -9,19 +9,23 @@ import ru.loper.sunlootmanager.menu.LootItemsMenu;
 import ru.loper.sunlootmanager.menu.LootsMenu;
 
 public class LootButton extends Button {
+
     private final Loot loot;
     private final LootsMenu lootsMenu;
 
-    public LootButton(ItemStack itemStack, int slot, Loot loot, LootsMenu lootsMenu) {
+    public LootButton(
+            final ItemStack itemStack,
+            final int slot,
+            final Loot loot,
+            final LootsMenu lootsMenu) {
         super(itemStack, slot);
-
         this.loot = loot;
         this.lootsMenu = lootsMenu;
     }
 
     @Override
-    public void onClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player)) {
+    public void onClick(final InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof final Player player)) {
             return;
         }
 
@@ -31,6 +35,7 @@ public class LootButton extends Button {
                 lootsMenu.getLootManager().deleteLoot(loot.getName());
                 lootsMenu.show(player);
             }
+            default -> {}
         }
     }
 }

@@ -3,39 +3,49 @@ package ru.loper.sunlootmanager.command.impl.management;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Locale;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 import ru.loper.suncore.api.command.BuildableCommand;
 import ru.loper.suncore.api.command.register.SubCommandRegister;
 import ru.loper.sunlootmanager.api.manager.LootManager;
 import ru.loper.sunlootmanager.api.modules.Loot;
+import ru.loper.sunlootmanager.api.modules.LootItem;
 import ru.loper.sunlootmanager.config.message.Messages;
 
 @RequiredArgsConstructor
 @SubCommandRegister(permission = "lootmanager.command.swap", aliases = "swap")
 public class SwapSubCommand implements BuildableCommand {
+
+    private static final String ALL_TARGET = "all";
+    private static final String AMOUNT_PLACEHOLDER = "{amount}";
+    private static final String LOOT_PLACEHOLDER = "{loot}";
+    private static final String ITEM_PLACEHOLDER = "{item}";
+
     private final LootManager lootManager;
     private final Messages messages;
 
     @Override
-    public void handle(@NotNull CommandSender commandSender, String[] args) {
+    public void handle(final @NotNull CommandSender commandSender, final String[] args) {
         if (args.length < 2) {
             messages.sendMessage(commandSender, messages.getUsageSwapMessage());
             return;
         }
 
-        if (!(commandSender instanceof Player player)) {
+        if (!(commandSender instanceof final Player player)) {
             messages.sendMessage(commandSender, messages.getPlayerOnlyMessage());
             return;
         }
 
-        ItemStack firstItem = player.getInventory().getItemInOffHand();
-        ItemStack secondItem = player.getInventory().getItemInMainHand();
+        final ItemStack firstItem = player.getInventory().getItemInOffHand();
+        final ItemStack secondItem = player.getInventory().getItemInMainHand();
 
         if (isInvalidItem(firstItem)) {
             messages.sendMessage(player, messages.getSwapInvalidOffhandMessage());
@@ -52,91 +62,110 @@ public class SwapSubCommand implements BuildableCommand {
             return;
         }
 
-        String targetLoot = args[1];
-        int amount = performSwap(targetLoot, firstItem, secondItem, player);
+        final String targetLoot = args[1];
+        final int amount = performSwap(targetLoot, firstItem, secondItem, player);
 
         if (amount > 0) {
             sendSuccessMessage(player, amount, targetLoot);
-        } else {
-            messages.sendMessage(
-                    player, messages.getSwapItemNotFoundMessage().replace("{item}", getItemName(firstItem)));
+            return;
         }
+
+        final String notFoundMessage = messages.getSwapItemNotFoundMessage()
+                .replace(ITEM_PLACEHOLDER, getItemName(firstItem));
+        messages.sendMessage(player, notFoundMessage);
     }
 
-    private boolean isInvalidItem(ItemStack item) {
-        return item == null || item.getType() == Material.AIR || item.getAmount() == 0;
+    private boolean isInvalidItem(final ItemStack item) {
+        return item == null || item.getType().isAir() || item.getAmount() == 0;
     }
 
-    private int performSwap(String targetLoot, ItemStack firstItem, ItemStack secondItem, Player player) {
-        if (targetLoot.equalsIgnoreCase("all")) {
+    private int performSwap(
+            final String targetLoot,
+            final ItemStack firstItem,
+            final ItemStack secondItem,
+            final Player player) {
+        if (ALL_TARGET.equalsIgnoreCase(targetLoot)) {
             return swapAllLoots(firstItem, secondItem);
-        } else {
-            return swapSingleLoot(targetLoot, firstItem, secondItem, player);
         }
+
+        return swapSingleLoot(targetLoot, firstItem, secondItem, player);
     }
 
-    private int swapAllLoots(ItemStack firstItem, ItemStack secondItem) {
-        AtomicInteger totalAmount = new AtomicInteger(0);
+    private int swapAllLoots(final ItemStack firstItem, final ItemStack secondItem) {
+        int totalAmount = 0;
+        for (final Loot loot : lootManager.getAllLoots()) {
+            totalAmount += swapLoot(loot, firstItem, secondItem);
+        }
 
-        lootManager.getAllLoots().parallelStream()
-                .forEach(loot -> totalAmount.addAndGet(swapLoot(loot, firstItem, secondItem)));
-
-        return totalAmount.get();
+        return totalAmount;
     }
 
-    private int swapSingleLoot(String lootName, ItemStack firstItem, ItemStack secondItem, Player player) {
-        Loot loot = lootManager.getLoot(lootName).orElse(null);
-        if (loot == null) {
+    private int swapSingleLoot(
+            final String lootName,
+            final ItemStack firstItem,
+            final ItemStack secondItem,
+            final Player player) {
+        final Optional<Loot> lootOptional = lootManager.getLoot(lootName);
+        if (lootOptional.isEmpty()) {
             messages.sendMessage(player, messages.getLootNotFoundMessage());
             return 0;
         }
 
-        return swapLoot(loot, firstItem, secondItem);
+        return swapLoot(lootOptional.get(), firstItem, secondItem);
     }
 
-    private void sendSuccessMessage(Player player, int amount, String targetLoot) {
-        String message = targetLoot.equalsIgnoreCase("all")
-                ? messages.getSwapSuccessAllMessage().replace("{amount}", String.valueOf(amount))
-                : messages.getSwapSuccessSingleMessage()
-                        .replace("{amount}", String.valueOf(amount))
-                        .replace("{loot}", targetLoot);
+    private void sendSuccessMessage(final Player player, final int amount, final String targetLoot) {
+        if (ALL_TARGET.equalsIgnoreCase(targetLoot)) {
+            final String message = messages.getSwapSuccessAllMessage()
+                    .replace(AMOUNT_PLACEHOLDER, String.valueOf(amount));
+            messages.sendMessage(player, message);
+            return;
+        }
 
+        final String message = messages.getSwapSuccessSingleMessage()
+                .replace(AMOUNT_PLACEHOLDER, String.valueOf(amount))
+                .replace(LOOT_PLACEHOLDER, targetLoot);
         messages.sendMessage(player, message);
     }
 
-    private String getItemName(ItemStack item) {
-        return item.hasItemMeta() && item.getItemMeta().hasDisplayName()
-                ? item.getItemMeta().getDisplayName()
-                : formatMaterialName(item.getType());
+    private String getItemName(final ItemStack item) {
+        if (item.hasItemMeta()) {
+            final ItemMeta meta = item.getItemMeta();
+            if (meta != null && meta.displayName() != null) {
+                return LegacyComponentSerializer.legacySection().serialize(meta.displayName());
+            }
+        }
+
+        return formatMaterialName(item.getType());
     }
 
-    private String formatMaterialName(Material material) {
-        String name = material.name().toLowerCase().replace('_', ' ');
-        return name.substring(0, 1).toUpperCase() + name.substring(1);
+    private String formatMaterialName(final Material material) {
+        final String name = material.name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        return name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
     }
 
-    private int swapLoot(Loot loot, ItemStack firstItem, ItemStack secondItem) {
-        AtomicInteger amount = new AtomicInteger(0);
+    private int swapLoot(final Loot loot, final ItemStack firstItem, final ItemStack secondItem) {
+        int swappedCount = 0;
+        for (final LootItem item : loot.getItems()) {
+            if (item.getItemStack().asOne().isSimilar(firstItem)) {
+                item.setItemStack(secondItem.asOne());
+                swappedCount++;
+            }
+        }
 
-        loot.getItems().stream()
-                .filter(item -> item.getItemStack().asOne().isSimilar(firstItem))
-                .forEach(item -> {
-                    item.setItemStack(secondItem.asOne());
-                    amount.incrementAndGet();
-                });
-
-        return amount.get();
+        return swappedCount;
     }
 
     @Override
-    public List<String> tabComplete(@NotNull CommandSender commandSender, String[] args) {
+    public List<String> tabComplete(final @NotNull CommandSender commandSender, final String[] args) {
         if (args.length == 2) {
-            List<String> completions = new ArrayList<>();
-            completions.add("all");
+            final List<String> completions = new ArrayList<>();
+            completions.add(ALL_TARGET);
             completions.addAll(lootManager.getLootNames());
 
+            final String prefix = args[1].toLowerCase(Locale.ROOT);
             return completions.stream()
-                    .filter(name -> name.toLowerCase().startsWith(args[1].toLowerCase()))
+                    .filter(name -> name.toLowerCase(Locale.ROOT).startsWith(prefix))
                     .toList();
         }
 

@@ -1,35 +1,38 @@
-title: 'Список лутов'
+# Заголовок и размер меню со списком лутов
+title: '&6Список лутов'
 rows: 4
 
+# Слоты для отображения лутов
 loots-slots:
   [ 0,1,2,3,4,5,6,7,8,
     9,10,11,12,13,14,15,16,17,
     18,19,20,21,22,23,24,25,26 ]
 
+# Декорации
 decor:
   BLACK_STAINED_GLASS_PANE: [27,28,29,30,31,32,33,34,35]
 
+# Отображение лута в меню
 loot_form:
   material: GRAY_SHULKER_BOX
-  display_name: '&r '
+  display_name: '&6Лут &f{loot}'
   lore:
-    - ' &#00d5fc&l&n┃&r &#d2d8d9Лут: &7{loot}'
-    - ' &#00d5fc&l┃&r &#d2d8d9Предметов: &7{items}'
+    - '&7Предметов: &f{items}'
     - ''
-    - ' &#00d5fc&l&n┃&r &#d2d8d9Нажмите &#fc2222Q&#d2d8d9, чтобы'
-    - ' &#00d5fc&l┃&r &#d2d8d9удалить этот товар.'
+    - '&cQ &8» &7Удалить этот лут'
     - ''
-    - ' &#00d5fc▶ &#d2d8d9Нажмите ЛКМ, чтобы настроить'
+    - '&6ЛКМ &8» &fНастроить лут'
 
+# Альтернативная форма отображения лута
 loot_change_form:
   material: GRAY_SHULKER_BOX
-  display_name: '&r '
+  display_name: '&6Лут &f{loot}'
   lore:
-    - ' &#00d5fc&l&n┃&r &#d2d8d9Лут: &7{loot}'
-    - ' &#00d5fc&l┃&r &#d2d8d9Предметов: &7{items}'
+    - '&7Предметов: &f{items}'
     - ''
-    - ' &#00d5fc▶ &#d2d8d9Нажмите ЛКМ, чтобы настроить'
+    - '&6ЛКМ &8» &fНастроить лут'
 
+# Кнопки навигации и управления
 items:
   next_page:
     material: LIME_DYE
@@ -39,12 +42,12 @@ items:
 
   back_page:
     material: GRAY_DYE
-    display_name: '&b◀ Предыдущая страница'
+    display_name: '&6◀ Предыдущая страница'
     lore: []
     slot: 30
 
   create_loot:
     material: NETHER_STAR
-    display_name: '&aСоздать новый лут'
+    display_name: '&6Создать новый лут'
     lore: []
     slot: 31

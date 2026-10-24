@@ -16,13 +16,14 @@ import ru.loper.sunlootmanager.menu.LootsMenu;
 @RequiredArgsConstructor
 @SubCommandRegister(permission = "lootmanager.command.loots", aliases = "loots")
 public class LootsSubCommand implements BuildableCommand {
+
     private final LootManager lootManager;
     private final LootConfigManager configManager;
     private final Messages messages;
 
     @Override
-    public void handle(@NotNull CommandSender commandSender, String[] args) {
-        if (!(commandSender instanceof Player player)) {
+    public void handle(final @NotNull CommandSender commandSender, final String[] args) {
+        if (!(commandSender instanceof final Player player)) {
             messages.sendMessage(commandSender, messages.getPlayerOnlyMessage());
             return;
         }
@@ -32,7 +33,7 @@ public class LootsSubCommand implements BuildableCommand {
     }
 
     @Override
-    public List<String> tabComplete(@NotNull CommandSender commandSender, String[] args) {
+    public List<String> tabComplete(final @NotNull CommandSender commandSender, final String[] args) {
         return Collections.emptyList();
     }
 }
