@@ -19,6 +19,7 @@ public class Loot {
     private static final String ITEMS_SECTION = "items";
     private static final String LOOTS_PATH = "loots/";
 
+    private static final Map<String, BonusPool> bonusPools = new ConcurrentHashMap<>();
     private final Map<String, LootItem> lootItems;
     private final CustomConfig config;
 
@@ -45,6 +46,27 @@ public class Loot {
         return Collections.unmodifiableCollection(lootItems.values());
     }
 
+    public static boolean registerBonus(String name, String owner, double chance, List<LootItem> items) {
+        if (items.isEmpty() || !(chance > 0 && chance <= 1)) {
+            throw new IllegalArgumentException("Invalid bonus pool");
+        }
+        var pool = new BonusPool(owner, chance, List.copyOf(items));
+        return bonusPools.putIfAbsent(name.toLowerCase(Locale.ROOT), pool) == null;
+    }
+
+    public static void removeBonuses(String owner) {
+        bonusPools.values().removeIf(pool -> pool.owner().equals(owner));
+    }
+
+    private record BonusPool(String owner, double chance, List<LootItem> items) {
+        void apply(List<LootItem> result) {
+            var random = java.util.concurrent.ThreadLocalRandom.current();
+            if (!result.isEmpty() && random.nextDouble() < chance) {
+                result.set(random.nextInt(result.size()), items.get(random.nextInt(items.size())));
+            }
+        }
+    }
+
     public List<LootItem> generateLootItems(final int amount) {
         if (lootItems.isEmpty() || amount <= 0) {
             return Collections.emptyList();
@@ -62,11 +84,12 @@ public class Loot {
             }
         }
 
-        if (result.size() > amount) {
-            return result.subList(0, amount);
+        var selected = result.size() > amount ? result.subList(0, amount) : result;
+        var pool = bonusPools.get(name);
+        if (pool != null) {
+            pool.apply(selected);
         }
-
-        return result;
+        return selected;
     }
 
     public List<ItemStack> generateLoot(final int amount) {
